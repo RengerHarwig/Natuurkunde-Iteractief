@@ -64,6 +64,7 @@
     "buttonLabel": "Start FlitsQuiz",
     "status": "active",
     "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/flitsquiz",
+    "availableFrom": "",
     "summary": "Test snel jouw kennis van begrippen, symbolen, grootheden en eenheden uit het domein Elektriciteit.",
     "goals": [
       "Belangrijke begrippen rond elektriciteit actief herhalen",

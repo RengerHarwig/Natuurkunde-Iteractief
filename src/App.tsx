@@ -4,16 +4,20 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Search, Settings, Zap } from 'lucide-react';
+import { ArrowRight, Clock, Lock, Search, Settings, Zap } from 'lucide-react';
 import { AssignmentModal } from './components/AssignmentModal';
 import { TeacherModal } from './components/TeacherModal';
 import {
   DEFAULT_LINKS,
   DEFAULT_TOPICS,
   DOMAINS,
+  formatCountdown,
+  formatDutchUnlockTime,
   IS_PUBLIC_STUDENT_MODE,
   isTopicActive,
+  isTopicTimeLocked,
   isValidExternalUrl,
+  parseAvailableFrom,
   PhysicsDomain,
   PhysicsTopic,
   SimulationLinksMap,
@@ -40,11 +44,22 @@ function loadSavedState(): SavedAppState {
     if (rawV2) {
       const parsed = JSON.parse(rawV2) as Partial<SavedAppState>;
       const savedTopics = Array.isArray(parsed.topics) ? parsed.topics : [];
+      const savedById = new Map(savedTopics.map((t) => [t.id, t]));
       const defaultIds = new Set(DEFAULT_TOPICS.map((t) => t.id));
+      const mergedDefaults = DEFAULT_TOPICS.map((topic) => {
+        const local = savedById.get(topic.id);
+        return {
+          ...topic,
+          availableFrom:
+            (topic.availableFrom ?? '').trim() ||
+            (local?.availableFrom ?? '').trim() ||
+            undefined,
+        };
+      });
       const customSavedTopics = savedTopics.filter(
         (t) => t.isCustom && !defaultIds.has(t.id),
       );
-      const topics = [...DEFAULT_TOPICS, ...customSavedTopics];
+      const topics = [...mergedDefaults, ...customSavedTopics];
       const savedLinks = parsed.links ?? {};
       const links: SimulationLinksMap = { ...DEFAULT_LINKS };
       topics.forEach((topic) => {
@@ -95,6 +110,20 @@ export default function App() {
   const [selectedAssignment, setSelectedAssignment] =
     useState<PhysicsTopic | null>(null);
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasFutureUnlock = useMemo(
+    () => topics.some((t) => isTopicTimeLocked(t.availableFrom, nowMs)),
+    [topics, nowMs],
+  );
+
+  useEffect(() => {
+    if (!hasFutureUnlock) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasFutureUnlock]);
 
   const activeCount = useMemo(
     () => topics.filter((t) => isTopicActive(t, links[t.id])).length,
@@ -247,6 +276,10 @@ export default function App() {
               const rawUrl = (links[topic.id] ?? '').trim();
               const hasValidUrl = isValidExternalUrl(rawUrl);
               const isActive = isTopicActive(topic, rawUrl);
+              const unlockDate = parseAvailableFrom(topic.availableFrom);
+              const isTimeLocked = Boolean(
+                unlockDate && nowMs < unlockDate.getTime(),
+              );
               const hasAssignment = topic.assignment.length > 0;
 
               return (
@@ -299,7 +332,33 @@ export default function App() {
                   </div>
 
                   <div className="pt-3 border-t border-slate-700 flex items-center gap-2">
-                    {isActive ? (
+                    {!isActive ? (
+                      <span className="w-full text-center py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-500">
+                        Binnenkort beschikbaar
+                      </span>
+                    ) : isTimeLocked && unlockDate ? (
+                      <div className="w-full space-y-2">
+                        <div className="w-full px-3 py-2 rounded-lg bg-amber-950/50 border border-amber-700/60 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-semibold">
+                            <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span>
+                              Start op {formatDutchUnlockTime(unlockDate)}
+                            </span>
+                          </span>
+                          <span className="font-mono-code font-bold tabular-nums text-amber-300 shrink-0">
+                            {formatCountdown(unlockDate.getTime() - nowMs)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-700 cursor-not-allowed"
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Nog niet beschikbaar</span>
+                        </button>
+                      </div>
+                    ) : (
                       <>
                         <a
                           href={hasValidUrl ? rawUrl : '#'}
@@ -331,10 +390,6 @@ export default function App() {
                           </button>
                         )}
                       </>
-                    ) : (
-                      <span className="w-full text-center py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-500">
-                        Binnenkort beschikbaar
-                      </span>
                     )}
                   </div>
                 </article>

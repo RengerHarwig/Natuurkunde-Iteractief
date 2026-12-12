@@ -22,6 +22,8 @@ export interface PhysicsTopic {
   url?: string;
   /** Optionele tekst voor de actieknop (standaard: "Open simulatie") */
   buttonLabel?: string;
+  /** Optionele starttijd (YYYY-MM-DDTHH:mm) waarvoor het onderdeel vergrendeld blijft */
+  availableFrom?: string;
   summary: string;
   goals: string[];
   assignment: string[];
@@ -85,6 +87,49 @@ export function isTopicActive(
   return isValidExternalUrl(url) || topic.status === 'active';
 }
 
+export function parseAvailableFrom(value: string | undefined): Date | null {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function isTopicTimeLocked(
+  availableFrom: string | undefined,
+  nowMs: number,
+): boolean {
+  const unlockDate = parseAvailableFrom(availableFrom);
+  if (!unlockDate) return false;
+  return nowMs < unlockDate.getTime();
+}
+
+export function formatDutchUnlockTime(date: Date): string {
+  return new Intl.DateTimeFormat('nl-NL', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatCountdown(msRemaining: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(msRemaining / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  if (days > 0) {
+    return `${days}d ${pad(hours)}u ${pad(minutes)}m ${pad(seconds)}s`;
+  }
+  if (hours > 0) {
+    return `${pad(hours)}u ${pad(minutes)}m ${pad(seconds)}s`;
+  }
+  return `${pad(minutes)}m ${pad(seconds)}s`;
+}
+
 export function buildOnderwerpenJson(
   topics: PhysicsTopic[],
   links: SimulationLinksMap,
@@ -97,6 +142,9 @@ export function buildOnderwerpenJson(
     ...(topic.buttonLabel ? { buttonLabel: topic.buttonLabel } : {}),
     status: topic.status,
     url: (links[topic.id] ?? topic.url ?? '').trim(),
+    ...(topic.availableFrom?.trim()
+      ? { availableFrom: topic.availableFrom.trim() }
+      : {}),
     summary: topic.summary,
     goals: topic.goals,
     assignment: topic.assignment,
@@ -297,6 +345,35 @@ export function buildGoogleSitesEmbedHtml(
       }
     }
 
+    function parseUnlockDate(val) {
+      const trimmed = (val || "").trim();
+      if (!trimmed) return null;
+      const d = new Date(trimmed);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatUnlockTime(date) {
+      return new Intl.DateTimeFormat("nl-NL", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(date);
+    }
+
+    function formatCountdown(ms) {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const pad = n => String(n).padStart(2, "0");
+      if (days > 0) return days + "d " + pad(hours) + "u " + pad(minutes) + "m " + pad(seconds) + "s";
+      if (hours > 0) return pad(hours) + "u " + pad(minutes) + "m " + pad(seconds) + "s";
+      return pad(minutes) + "m " + pad(seconds) + "s";
+    }
+
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -306,9 +383,10 @@ export function buildGoogleSitesEmbedHtml(
     }
 
     function renderCards() {
+      const nowMs = Date.now();
       const activeTotal = TOPICS.filter(t => isValidUrl(SIMULATIE_LINKS[t.id])).length;
       activeCountEl.textContent = String(activeTotal);
-      activeCountLabelEl.textContent = activeTotal === 1 ? "actieve simulatie" : "actieve simulaties";
+      activeCountLabelEl.textContent = activeTotal === 1 ? "actief onderdeel" : "actieve onderdelen";
 
       const filtered = TOPICS.filter(t => {
         const matchesDomain = currentDomain === "alle" || t.domain === currentDomain;
@@ -331,6 +409,8 @@ export function buildGoogleSitesEmbedHtml(
       filtered.forEach(topic => {
         const rawUrl = (SIMULATIE_LINKS[topic.id] || "").trim();
         const isActive = isValidUrl(rawUrl);
+        const unlockDate = parseUnlockDate(topic.availableFrom);
+        const isTimeLocked = Boolean(unlockDate && nowMs < unlockDate.getTime());
         const hasAssignment = Array.isArray(topic.assignment) && topic.assignment.length > 0;
 
         const card = document.createElement("article");
@@ -338,6 +418,31 @@ export function buildGoogleSitesEmbedHtml(
         const badgeColor = isActive
           ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
           : "bg-slate-900 text-slate-400 border-slate-700";
+
+        let footerHtml = "";
+        if (!isActive) {
+          footerHtml = \`<span class="w-full text-center py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-500">Binnenkort beschikbaar</span>\`;
+        } else if (isTimeLocked && unlockDate) {
+          footerHtml = \`
+            <div class="w-full space-y-1.5">
+              <div class="w-full px-3 py-2 rounded-lg bg-amber-950/50 border border-amber-700/60 text-amber-200 text-xs flex items-center justify-between gap-2">
+                <span class="font-semibold">Beschikbaar vanaf \${escapeHtml(formatUnlockTime(unlockDate))}</span>
+                <span class="font-mono-code font-bold text-amber-300 shrink-0">\${escapeHtml(formatCountdown(unlockDate.getTime() - nowMs))}</span>
+              </div>
+              <button type="button" disabled class="w-full py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-700 cursor-not-allowed">
+                Nog niet beschikbaar
+              </button>
+            </div>
+          \`;
+        } else {
+          footerHtml = \`
+            <a href="\${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition">
+              <span>\${escapeHtml(topic.buttonLabel || "Open simulatie")}</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+            </a>
+            \${hasAssignment ? \`<button type="button" data-assignment-id="\${escapeHtml(topic.id)}" class="assignment-btn px-3 py-2 rounded-lg text-xs font-semibold text-slate-200 bg-slate-700 hover:bg-slate-600 transition cursor-pointer">Opdracht</button>\` : ""}
+          \`;
+        }
 
         card.innerHTML = \`
           <div>
@@ -352,15 +457,7 @@ export function buildGoogleSitesEmbedHtml(
             </div>
           </div>
           <div class="pt-3 border-t border-slate-700 flex items-center gap-2">
-            \${isActive ? \`
-              <a href="\${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition">
-                <span>\${escapeHtml(topic.buttonLabel || "Open simulatie")}</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
-              </a>
-              \${hasAssignment ? \`<button type="button" data-assignment-id="\${escapeHtml(topic.id)}" class="assignment-btn px-3 py-2 rounded-lg text-xs font-semibold text-slate-200 bg-slate-700 hover:bg-slate-600 transition cursor-pointer">Opdracht</button>\` : ""}
-            \` : \`
-              <span class="w-full text-center py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-500">Binnenkort beschikbaar</span>
-            \`}
+            \${footerHtml}
           </div>
         \`;
         cardsGrid.appendChild(card);
@@ -421,6 +518,13 @@ export function buildGoogleSitesEmbedHtml(
     });
 
     renderCards();
+    setInterval(() => {
+      const hasCountdown = TOPICS.some(t => {
+        const d = parseUnlockDate(t.availableFrom);
+        return d && Date.now() <= d.getTime() + 1500;
+      });
+      if (hasCountdown) renderCards();
+    }, 1000);
   </script>
 </body>
 </html>`;

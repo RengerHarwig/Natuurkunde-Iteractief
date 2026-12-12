@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Clock,
   Link2,
   Plus,
   Trash2,
@@ -10,7 +11,9 @@ import {
 import {
   buildGoogleSitesEmbedHtml,
   buildOnderwerpenJson,
+  formatDutchUnlockTime,
   isValidExternalUrl,
+  parseAvailableFrom,
   PhysicsTopic,
   SimulationLinksMap,
   slugifyTopicId,
@@ -49,6 +52,7 @@ export function TeacherModal({
   const [newGoals, setNewGoals] = useState('');
   const [newAssignment, setNewAssignment] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newAvailableFrom, setNewAvailableFrom] = useState('');
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
@@ -77,6 +81,16 @@ export function TeacherModal({
       ...prev,
       [topicId]: value,
     }));
+  };
+
+  const handleAvailableFromChange = (topicId: string, value: string) => {
+    setDraftTopics((prev) =>
+      prev.map((topic) =>
+        topic.id === topicId
+          ? { ...topic, availableFrom: value.trim() || undefined }
+          : topic,
+      ),
+    );
   };
 
   const handleDeleteCustomTopic = (topicId: string) => {
@@ -129,6 +143,7 @@ export function TeacherModal({
       summary:
         summary ||
         `Interactieve simulatie en uitleg over ${title.toLowerCase()}.`,
+      availableFrom: newAvailableFrom.trim() || undefined,
       goals: parsedGoals,
       assignment: parsedAssignment,
       isCustom: true,
@@ -147,6 +162,7 @@ export function TeacherModal({
     setNewGoals('');
     setNewAssignment('');
     setNewUrl('');
+    setNewAvailableFrom('');
     setFormError('');
     setActiveTab('links');
   };
@@ -352,6 +368,45 @@ export function TeacherModal({
                             : 'border-slate-700 focus:border-blue-500'
                         }`}
                       />
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <label
+                          htmlFor={`start-${topic.id}`}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 shrink-0"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Beschikbaar vanaf:</span>
+                        </label>
+                        <input
+                          id={`start-${topic.id}`}
+                          type="datetime-local"
+                          value={(topic.availableFrom ?? '').slice(0, 16)}
+                          onChange={(e) =>
+                            handleAvailableFromChange(topic.id, e.target.value)
+                          }
+                          className="px-2.5 py-1 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 rounded-lg focus:outline-none focus:border-amber-400"
+                        />
+                        {topic.availableFrom && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAvailableFromChange(topic.id, '')
+                            }
+                            className="px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-md transition cursor-pointer"
+                          >
+                            Direct openen
+                          </button>
+                        )}
+                        {(() => {
+                          const d = parseAvailableFrom(topic.availableFrom);
+                          if (!d) return null;
+                          return (
+                            <span className="text-[11px] text-amber-300">
+                              Slot actief tot {formatDutchUnlockTime(d)}
+                            </span>
+                          );
+                        })()}
+                      </div>
                     </div>
                   );
                 })}
@@ -468,6 +523,22 @@ export function TeacherModal({
                     className="w-full px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="new-topic-start"
+                  className="block text-xs font-bold text-slate-300 mb-1"
+                >
+                  Beschikbaar vanaf datum &amp; tijd (optioneel)
+                </label>
+                <input
+                  id="new-topic-start"
+                  type="datetime-local"
+                  value={newAvailableFrom}
+                  onChange={(e) => setNewAvailableFrom(e.target.value)}
+                  className="w-full sm:w-auto px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 rounded-lg focus:outline-none focus:border-amber-400"
+                />
               </div>
 
               <div>
