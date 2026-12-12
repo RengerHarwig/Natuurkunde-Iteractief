@@ -24,7 +24,7 @@
     "domain": "Elektriciteit",
     "formula": "U = I × R",
     "status": "active",
-    "url": "",
+    "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/de-wet-van-ohm",
     "summary": "Onderzoek het verband tussen spanning (U), stroomsterkte (I) en weerstand (R) met een live stroomkring, waterleiding-analogie en U-I-grafiek.",
     "goals": [
       "Het effect van spanning en weerstand op stroomsterkte voorspellen",
