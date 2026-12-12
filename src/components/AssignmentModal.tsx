@@ -108,7 +108,7 @@ export function AssignmentModal({
             }}
             className="px-4 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition"
           >
-            Open simulatie →
+            {topic.buttonLabel || 'Open simulatie'} →
           </a>
         </div>
       </div>

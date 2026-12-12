@@ -57,6 +57,22 @@
     ]
   },
   {
+    "id": "flitsquiz-elektriciteit",
+    "title": "FlitsQuiz Elektriciteit",
+    "domain": "Elektriciteit",
+    "formula": "FlitsQuiz",
+    "buttonLabel": "Start FlitsQuiz",
+    "status": "active",
+    "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/flitsquiz",
+    "summary": "Test snel jouw kennis van begrippen, symbolen, grootheden en eenheden uit het domein Elektriciteit.",
+    "goals": [
+      "Belangrijke begrippen rond elektriciteit actief herhalen",
+      "Grootheden, eenheden en formules snel paraat hebben",
+      "Direct controleren welke onderdelen je al beheerst"
+    ],
+    "assignment": []
+  },
+  {
     "id": "schakelingen",
     "title": "Serie- & Parallelschakelingen",
     "domain": "Elektriciteit",

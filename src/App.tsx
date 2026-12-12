@@ -218,16 +218,16 @@ export default function App() {
         <div className="w-full mb-4 bg-gradient-to-r from-blue-600 to-blue-800 rounded-xl p-3.5 sm:p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
           <div>
             <h2 className="text-sm sm:text-base font-bold">
-              Kies een simulatie om direct te starten
+              Kies een simulatie of quiz om direct te starten
             </h2>
             <p className="text-xs text-blue-100">
-              Experimenteer met schuifregelaars, bekijk grafieken en maak de
-              korte onderzoeksopdracht.
+              Experimenteer met schuifregelaars, bekijk grafieken, maak
+              onderzoeksopdrachten of test je kennis met een FlitsQuiz.
             </p>
           </div>
           <div className="text-xs font-mono-code tabular-nums bg-white/15 px-2.5 py-1 rounded-lg self-start sm:self-center shrink-0">
             <span>{activeCount}</span>{' '}
-            {activeCount === 1 ? 'actieve simulatie' : 'actieve simulaties'}
+            {activeCount === 1 ? 'actief onderdeel' : 'actieve onderdelen'}
           </div>
         </div>
 
@@ -315,7 +315,7 @@ export default function App() {
                           }}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition whitespace-nowrap"
                         >
-                          <span>Open simulatie</span>
+                          <span>{topic.buttonLabel || 'Open simulatie'}</span>
                           <ArrowRight
                             className="w-3.5 h-3.5"
                             strokeWidth={2.2}
