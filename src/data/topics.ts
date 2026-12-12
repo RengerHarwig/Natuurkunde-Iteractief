@@ -27,7 +27,9 @@ export interface PhysicsTopic {
 }
 
 export const IS_PUBLIC_STUDENT_MODE =
-  import.meta.env.VITE_PUBLIC_MODE === 'true';
+  import.meta.env.MODE === 'public' ||
+  (typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.github.io'));
 
 export const DOMAINS: { value: PhysicsDomain; label: string }[] = [
   { value: 'alle', label: 'Alle onderwerpen' },

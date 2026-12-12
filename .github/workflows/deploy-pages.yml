@@ -29,12 +29,16 @@ jobs:
           node-version: 22
 
       - name: Afhankelijkheden installeren
-        run: npm install
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Productiebuild maken (leerlingweergave zonder Docent-knop)
-        env:
-          VITE_PUBLIC_MODE: 'true'
-        run: npm run build
+        run: npx vite build --mode public
+
+      - name: Fallback 404 aanmaken
+        run: cp dist/index.html dist/404.html
+
+      - name: GitHub Pages configureren
+        uses: actions/configure-pages@v5
 
       - name: GitHub Pages artifact uploaden
         uses: actions/upload-pages-artifact@v3
