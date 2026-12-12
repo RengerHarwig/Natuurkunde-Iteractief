@@ -40,10 +40,10 @@
   {
     "id": "trafo",
     "title": "De Ideale Transformator",
-    "domain": "Elektromagnetisme",
+    "domain": "Elektriciteit",
     "formula": "Up / Us = Np / Ns",
     "status": "active",
-    "url": "",
+    "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/ideaal-transformator",
     "summary": "Ontdek hoe wisselspanning via een magnetisch veld wordt omgezet naar een hogere of lagere spanning en waarom gelijkspanning niet werkt.",
     "goals": [
       "Het verschil verklaren tussen wisselspanning (AC) en gelijkspanning (DC)",
