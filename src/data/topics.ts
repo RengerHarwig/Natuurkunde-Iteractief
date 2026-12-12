@@ -249,7 +249,7 @@ export function buildGoogleSitesEmbedHtml(
         <button id="copyAssignmentBtn" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 rounded-lg transition cursor-pointer">
           Kopieer opdrachttekst
         </button>
-        <a id="modalLaunchBtn" href="#" target="_top" class="px-4 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition">
+        <a id="modalLaunchBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition">
           Open simulatie →
         </a>
       </div>
@@ -350,7 +350,7 @@ export function buildGoogleSitesEmbedHtml(
           </div>
           <div class="pt-3 border-t border-slate-700 flex items-center gap-2">
             \${isActive ? \`
-              <a href="\${escapeHtml(rawUrl)}" target="_top" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition">
+              <a href="\${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 transition">
                 <span>Open simulatie</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
               </a>

@@ -303,7 +303,7 @@ export default function App() {
                       <>
                         <a
                           href={hasValidUrl ? rawUrl : '#'}
-                          target="_top"
+                          target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => {
                             if (!hasValidUrl) {
