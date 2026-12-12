@@ -1,5 +1,24 @@
 [
   {
+    "id": "stroomkring-simulator",
+    "title": "Stroomkring Tekenen & Simuleren",
+    "domain": "Elektriciteit",
+    "formula": "Schakelschema",
+    "status": "active",
+    "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/stroomkring_tekenen-simulator",
+    "summary": "Teken zelf elektrische schakelschema's met officiële symbolen en test direct of jouw stroomkring werkt.",
+    "goals": [
+      "Standaardsymbolen voor elektrische componenten herkennen en gebruiken",
+      "Zelf een gesloten stroomkring, serie- en parallelschakeling tekenen",
+      "Onderzoeken wat er gebeurt als je een schakelaar opent of een lampje loskoppelt"
+    ],
+    "assignment": [
+      "1. Teken een enkelvoudige stroomkring met een spanningsbron, een schakelaar en één lampje. Controleer wanneer het lampje brandt.",
+      "2. Bouw een serieschakeling met twee lampjes en daarna een parallelschakeling met twee lampjes. Wat gebeurt er in beide gevallen als één lampje uitvalt?",
+      "3. Ontwerp een schakeling met twee lampjes waarbij elk lampje met een eigen schakelaar aan en uit gezet kan worden."
+    ]
+  },
+  {
     "id": "ohm",
     "title": "De Wet van Ohm",
     "domain": "Elektriciteit",

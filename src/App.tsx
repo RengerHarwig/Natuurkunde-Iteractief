@@ -39,14 +39,19 @@ function loadSavedState(): SavedAppState {
     const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
     if (rawV2) {
       const parsed = JSON.parse(rawV2) as Partial<SavedAppState>;
-      const topics =
-        Array.isArray(parsed.topics) && parsed.topics.length > 0
-          ? parsed.topics
-          : DEFAULT_TOPICS;
-      const links: SimulationLinksMap = {
-        ...DEFAULT_LINKS,
-        ...(parsed.links ?? {}),
-      };
+      const savedTopics = Array.isArray(parsed.topics) ? parsed.topics : [];
+      const defaultIds = new Set(DEFAULT_TOPICS.map((t) => t.id));
+      const customSavedTopics = savedTopics.filter(
+        (t) => t.isCustom && !defaultIds.has(t.id),
+      );
+      const topics = [...DEFAULT_TOPICS, ...customSavedTopics];
+      const savedLinks = parsed.links ?? {};
+      const links: SimulationLinksMap = { ...DEFAULT_LINKS };
+      topics.forEach((topic) => {
+        const fromFile = (DEFAULT_LINKS[topic.id] ?? '').trim();
+        const fromLocal = (savedLinks[topic.id] ?? '').trim();
+        links[topic.id] = fromFile || fromLocal;
+      });
       return { topics, links };
     }
 
