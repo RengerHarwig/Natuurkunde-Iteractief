@@ -1,0 +1,82 @@
+[
+  {
+    "id": "ohm",
+    "title": "De Wet van Ohm",
+    "domain": "Elektriciteit",
+    "formula": "U = I × R",
+    "status": "active",
+    "url": "",
+    "summary": "Onderzoek het verband tussen spanning (U), stroomsterkte (I) en weerstand (R) met een live stroomkring, waterleiding-analogie en U-I-grafiek.",
+    "goals": [
+      "Het effect van spanning en weerstand op stroomsterkte voorspellen",
+      "De formule U = I × R ombouwen met getallenvoorbeelden",
+      "De helling van een U-I-grafiek aflezen"
+    ],
+    "assignment": [
+      "1. Zet de weerstand R op 10 Ω. Verhoog de spanning U van 3 V naar 6 V en 12 V. Wat gebeurt er met de stroomsterkte I?",
+      "2. Houd de spanning U constant op 12 V en verdubbel de weerstand R van 6 Ω naar 12 Ω. Leg uit wat je ziet aan de elektronen en het lampje.",
+      "3. Schakel over naar de waterleiding-analogie. Welk onderdeel uit de waterleiding hoort bij de elektrische weerstand R?"
+    ]
+  },
+  {
+    "id": "trafo",
+    "title": "De Ideale Transformator",
+    "domain": "Elektromagnetisme",
+    "formula": "Up / Us = Np / Ns",
+    "status": "active",
+    "url": "",
+    "summary": "Ontdek hoe wisselspanning via een magnetisch veld wordt omgezet naar een hogere of lagere spanning en waarom gelijkspanning niet werkt.",
+    "goals": [
+      "Het verschil verklaren tussen wisselspanning (AC) en gelijkspanning (DC)",
+      "Rekenen met de wikkelverhouding (Np : Ns)",
+      "Behoud van vermogen toepassen (Pp = Ps)"
+    ],
+    "assignment": [
+      "1. Kies de preset 'Telefoonlader' en leg met behulp van de wikkelverhouding uit hoe 230 V wordt verlaagd naar 5 V.",
+      "2. Schakel de bron om van Wisselspanning (AC) naar Gelijkspanning (DC). Waarom wordt de secundaire spanning Us dan 0 V?",
+      "3. Vergelijk het primaire vermogen Pp met het secundaire vermogen Ps. Wat gebeurt er met de stroomsterkte Is als de spanning omlaag gaat?"
+    ]
+  },
+  {
+    "id": "schakelingen",
+    "title": "Serie- & Parallelschakelingen",
+    "domain": "Elektriciteit",
+    "formula": "Rv = R1 + R2",
+    "status": "soon",
+    "url": "",
+    "summary": "Vergelijk stroomverdeling en spanningsverdeling bij lampjes en weerstanden in serie en parallel.",
+    "goals": [
+      "Totale weerstand berekenen",
+      "Stroom- en spanningsregels toepassen"
+    ],
+    "assignment": []
+  },
+  {
+    "id": "mechanica",
+    "title": "Krachten & Versnelling",
+    "domain": "Mechanica",
+    "formula": "Fres = m × a",
+    "status": "soon",
+    "url": "",
+    "summary": "Simuleer de resulterende kracht op een voorwerp en bekijk live het (v,t)- en (s,t)-diagram.",
+    "goals": [
+      "Nettokracht bepalen",
+      "Bewegingsgrafieken interpreteren"
+    ],
+    "assignment": []
+  },
+  {
+    "id": "lenzen",
+    "title": "Lenzen & Lichtstralen",
+    "domain": "Straling & Licht",
+    "formula": "1/f = 1/v + 1/b",
+    "status": "soon",
+    "url": "",
+    "summary": "Verschuif een voorwerp voor een positieve lens en construeer direct het reële of virtuele beeld.",
+    "goals": [
+      "Constructiestralen tekenen",
+      "Vergroting en beeldafstand bepalen"
+    ],
+    "assignment": []
+  }
+]
