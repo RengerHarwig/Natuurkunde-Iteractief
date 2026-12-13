@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Clock, Lock, Search, Settings, Zap } from 'lucide-react';
 import { AssignmentModal } from './components/AssignmentModal';
-import { TeacherModal } from './components/TeacherModal';
+import { SaveTopicsResult, TeacherModal } from './components/TeacherModal';
 import {
   DEFAULT_LINKS,
   DEFAULT_TOPICS,
@@ -23,94 +23,48 @@ import {
   SimulationLinksMap,
 } from './data/topics';
 
-const STORAGE_KEY_V2 = 'natuurkunde_interactief_state_v2';
-const LEGACY_STORAGE_KEY_V1 = 'natuurkunde_interactief_urls_v1';
-
-interface SavedAppState {
-  topics: PhysicsTopic[];
-  links: SimulationLinksMap;
-}
-
-function loadSavedState(): SavedAppState {
-  if (IS_PUBLIC_STUDENT_MODE) {
-    return {
-      topics: DEFAULT_TOPICS,
-      links: DEFAULT_LINKS,
-    };
-  }
-
-  try {
-    const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2) as Partial<SavedAppState>;
-      const savedTopics = Array.isArray(parsed.topics) ? parsed.topics : [];
-      const savedById = new Map(savedTopics.map((t) => [t.id, t]));
-      const defaultIds = new Set(DEFAULT_TOPICS.map((t) => t.id));
-      const mergedDefaults = DEFAULT_TOPICS.map((topic) => {
-        const local = savedById.get(topic.id);
-        return {
-          ...topic,
-          availableFrom:
-            (topic.availableFrom ?? '').trim() ||
-            (local?.availableFrom ?? '').trim() ||
-            undefined,
-        };
-      });
-      const customSavedTopics = savedTopics.filter(
-        (t) => t.isCustom && !defaultIds.has(t.id),
-      );
-      const topics = [...mergedDefaults, ...customSavedTopics];
-      const savedLinks = parsed.links ?? {};
-      const links: SimulationLinksMap = { ...DEFAULT_LINKS };
-      topics.forEach((topic) => {
-        const fromFile = (DEFAULT_LINKS[topic.id] ?? '').trim();
-        const fromLocal = (savedLinks[topic.id] ?? '').trim();
-        links[topic.id] = fromFile || fromLocal;
-      });
-      return { topics, links };
-    }
-
-    const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
-    if (rawV1) {
-      const parsedV1 = JSON.parse(rawV1) as {
-        ohmUrl?: string;
-        trafoUrl?: string;
-      };
-      return {
-        topics: DEFAULT_TOPICS,
-        links: {
-          ...DEFAULT_LINKS,
-          ohm:
-            parsedV1.ohmUrl && !parsedV1.ohmUrl.startsWith('#')
-              ? parsedV1.ohmUrl
-              : '',
-          trafo:
-            parsedV1.trafoUrl && !parsedV1.trafoUrl.startsWith('#')
-              ? parsedV1.trafoUrl
-              : '',
-        },
-      };
-    }
-  } catch {
-    // Gebruik standaardwaarden bij leesfouten
-  }
-
-  return {
-    topics: DEFAULT_TOPICS,
-    links: DEFAULT_LINKS,
-  };
+function extractLinksMap(list: PhysicsTopic[]): SimulationLinksMap {
+  return list.reduce<SimulationLinksMap>((acc, topic) => {
+    acc[topic.id] = (topic.url ?? '').trim();
+    return acc;
+  }, {});
 }
 
 export default function App() {
-  const [initialState] = useState<SavedAppState>(loadSavedState);
-  const [topics, setTopics] = useState<PhysicsTopic[]>(initialState.topics);
-  const [links, setLinks] = useState<SimulationLinksMap>(initialState.links);
+  const [topics, setTopics] = useState<PhysicsTopic[]>(DEFAULT_TOPICS);
+  const [links, setLinks] = useState<SimulationLinksMap>(DEFAULT_LINKS);
   const [currentDomain, setCurrentDomain] = useState<PhysicsDomain>('alle');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAssignment, setSelectedAssignment] =
     useState<PhysicsTopic | null>(null);
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Haal in AI Studio (dev) altijd direct de actuele src/data/onderwerpen.json van schijf op
+  useEffect(() => {
+    if (IS_PUBLIC_STUDENT_MODE) return;
+    let cancelled = false;
+
+    fetch('/api/onderwerpen', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        const loaded = (data as PhysicsTopic[]).map((topic) => ({
+          ...topic,
+          goals: Array.isArray(topic.goals) ? topic.goals : [],
+          assignment: Array.isArray(topic.assignment) ? topic.assignment : [],
+        }));
+        setTopics(loaded);
+        setLinks(extractLinksMap(loaded));
+      })
+      .catch(() => {
+        // Val stilletjes terug op de meegebundelde onderwerpen.json
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const hasFutureUnlock = useMemo(
     () => topics.some((t) => isTopicTimeLocked(t.availableFrom, nowMs)),
@@ -145,19 +99,56 @@ export default function App() {
     });
   }, [topics, currentDomain, searchQuery]);
 
-  const handleSaveState = (
+  const handleSaveState = async (
     nextTopics: PhysicsTopic[],
     nextLinks: SimulationLinksMap,
-  ) => {
-    setTopics(nextTopics);
-    setLinks(nextLinks);
+  ): Promise<SaveTopicsResult> => {
+    const payload = nextTopics.map((topic) => {
+      const cleanUrl = (nextLinks[topic.id] ?? '').trim();
+      return {
+        ...topic,
+        url: cleanUrl,
+        status: isValidExternalUrl(cleanUrl)
+          ? ('active' as const)
+          : ('soon' as const),
+      };
+    });
+
+    setTopics(payload);
+    setLinks(extractLinksMap(payload));
+
+    if (IS_PUBLIC_STUDENT_MODE) {
+      return { savedToFile: false };
+    }
+
     try {
-      localStorage.setItem(
-        STORAGE_KEY_V2,
-        JSON.stringify({ topics: nextTopics, links: nextLinks }),
-      );
+      const res = await fetch('/api/save-onderwerpen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topics: payload }),
+      });
+
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        topics?: PhysicsTopic[];
+      };
+
+      if (!res.ok) {
+        return {
+          savedToFile: false,
+          error: body.error || 'Opslaan in onderwerpen.json is mislukt.',
+        };
+      }
+
+      if (Array.isArray(body.topics)) {
+        setTopics(body.topics);
+        setLinks(extractLinksMap(body.topics));
+      }
+
+      return { savedToFile: true };
     } catch {
-      // Negeer opslagfouten in strikte iframe-omgevingen
+      return { savedToFile: false };
     }
   };
 

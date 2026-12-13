@@ -77,14 +77,10 @@ export function isValidExternalUrl(url: string | undefined): boolean {
 }
 
 export function isTopicActive(
-  topic: PhysicsTopic,
+  _topic: PhysicsTopic,
   url: string | undefined,
-  publicStudentMode = IS_PUBLIC_STUDENT_MODE,
 ): boolean {
-  if (publicStudentMode) {
-    return isValidExternalUrl(url);
-  }
-  return isValidExternalUrl(url) || topic.status === 'active';
+  return isValidExternalUrl(url);
 }
 
 export function parseAvailableFrom(value: string | undefined): Date | null {
@@ -134,21 +130,24 @@ export function buildOnderwerpenJson(
   topics: PhysicsTopic[],
   links: SimulationLinksMap,
 ): string {
-  const cleanList = topics.map((topic) => ({
-    id: topic.id,
-    title: topic.title,
-    domain: topic.domain,
-    formula: topic.formula,
-    ...(topic.buttonLabel ? { buttonLabel: topic.buttonLabel } : {}),
-    status: topic.status,
-    url: (links[topic.id] ?? topic.url ?? '').trim(),
-    ...(topic.availableFrom?.trim()
-      ? { availableFrom: topic.availableFrom.trim() }
-      : {}),
-    summary: topic.summary,
-    goals: topic.goals,
-    assignment: topic.assignment,
-  }));
+  const cleanList = topics.map((topic) => {
+    const cleanUrl = (links[topic.id] ?? topic.url ?? '').trim();
+    return {
+      id: topic.id,
+      title: topic.title,
+      domain: topic.domain,
+      formula: topic.formula,
+      ...(topic.buttonLabel ? { buttonLabel: topic.buttonLabel } : {}),
+      status: isValidExternalUrl(cleanUrl) ? 'active' : 'soon',
+      url: cleanUrl,
+      ...(topic.availableFrom?.trim()
+        ? { availableFrom: topic.availableFrom.trim() }
+        : {}),
+      summary: topic.summary,
+      goals: topic.goals,
+      assignment: topic.assignment,
+    };
+  });
   return JSON.stringify(cleanList, null, 2);
 }
 

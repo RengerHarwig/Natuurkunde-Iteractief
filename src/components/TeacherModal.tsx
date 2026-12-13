@@ -5,6 +5,7 @@ import {
   Clock,
   Link2,
   Plus,
+  Save,
   Trash2,
   X,
 } from 'lucide-react';
@@ -23,11 +24,19 @@ import {
 
 type ModalTab = 'links' | 'add';
 
+export interface SaveTopicsResult {
+  savedToFile: boolean;
+  error?: string;
+}
+
 interface TeacherModalProps {
   isOpen: boolean;
   topics: PhysicsTopic[];
   links: SimulationLinksMap;
-  onSaveState: (topics: PhysicsTopic[], links: SimulationLinksMap) => void;
+  onSaveState: (
+    topics: PhysicsTopic[],
+    links: SimulationLinksMap,
+  ) => Promise<SaveTopicsResult>;
   onClose: () => void;
 }
 
@@ -41,6 +50,11 @@ export function TeacherModal({
   const [activeTab, setActiveTab] = useState<ModalTab>('links');
   const [draftTopics, setDraftTopics] = useState<PhysicsTopic[]>(topics);
   const [draftLinks, setDraftLinks] = useState<SimulationLinksMap>(links);
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
 
@@ -48,6 +62,7 @@ export function TeacherModal({
   const [newTitle, setNewTitle] = useState('');
   const [newDomain, setNewDomain] = useState<TopicDomain>('Elektriciteit');
   const [newFormula, setNewFormula] = useState('');
+  const [newButtonLabel, setNewButtonLabel] = useState('');
   const [newSummary, setNewSummary] = useState('');
   const [newGoals, setNewGoals] = useState('');
   const [newAssignment, setNewAssignment] = useState('');
@@ -60,6 +75,8 @@ export function TeacherModal({
       setDraftTopics(topics);
       setDraftLinks({ ...links });
       setActiveTab('links');
+      setSaving(false);
+      setSaveFeedback(null);
       setCopiedEmbed(false);
       setCopiedJson(false);
       setFormError('');
@@ -68,15 +85,38 @@ export function TeacherModal({
 
   if (!isOpen) return null;
 
-  const sanitizeLinks = (raw: SimulationLinksMap): SimulationLinksMap => {
-    const cleaned: SimulationLinksMap = {};
-    draftTopics.forEach((topic) => {
-      cleaned[topic.id] = (raw[topic.id] ?? '').trim();
+  const buildCleanedPayload = (
+    targetTopics: PhysicsTopic[],
+    rawLinks: SimulationLinksMap,
+  ) => {
+    const cleanedLinks: SimulationLinksMap = {};
+    const normalizedTopics: PhysicsTopic[] = targetTopics.map((topic) => {
+      const cleanUrl = (rawLinks[topic.id] ?? '').trim();
+      cleanedLinks[topic.id] = cleanUrl;
+      return {
+        ...topic,
+        url: cleanUrl,
+        status: isValidExternalUrl(cleanUrl) ? 'active' : 'soon',
+      };
     });
-    return cleaned;
+    return { normalizedTopics, cleanedLinks };
+  };
+
+  const hasInvalidNonEmptyUrl = (
+    targetTopics: PhysicsTopic[],
+    rawLinks: SimulationLinksMap,
+  ): string | null => {
+    for (const topic of targetTopics) {
+      const val = (rawLinks[topic.id] ?? '').trim();
+      if (val && !isValidExternalUrl(val)) {
+        return `Ongeldige URL bij "${topic.title}". Gebruik https:// of maak het veld leeg.`;
+      }
+    }
+    return null;
   };
 
   const handleLinkChange = (topicId: string, value: string) => {
+    setSaveFeedback(null);
     setDraftLinks((prev) => ({
       ...prev,
       [topicId]: value,
@@ -84,6 +124,7 @@ export function TeacherModal({
   };
 
   const handleAvailableFromChange = (topicId: string, value: string) => {
+    setSaveFeedback(null);
     setDraftTopics((prev) =>
       prev.map((topic) =>
         topic.id === topicId
@@ -93,7 +134,8 @@ export function TeacherModal({
     );
   };
 
-  const handleDeleteCustomTopic = (topicId: string) => {
+  const handleDeleteTopic = (topicId: string) => {
+    setSaveFeedback(null);
     setDraftTopics((prev) => prev.filter((t) => t.id !== topicId));
     setDraftLinks((prev) => {
       const next = { ...prev };
@@ -102,10 +144,47 @@ export function TeacherModal({
     });
   };
 
-  const handleAddTopic = (e: React.FormEvent) => {
+  const persistToCode = async (
+    targetTopics: PhysicsTopic[],
+    rawLinks: SimulationLinksMap,
+  ): Promise<boolean> => {
+    const invalidMsg = hasInvalidNonEmptyUrl(targetTopics, rawLinks);
+    if (invalidMsg) {
+      setSaveFeedback({ kind: 'error', message: invalidMsg });
+      return false;
+    }
+
+    const { normalizedTopics, cleanedLinks } = buildCleanedPayload(
+      targetTopics,
+      rawLinks,
+    );
+
+    setSaving(true);
+    setSaveFeedback(null);
+    const result = await onSaveState(normalizedTopics, cleanedLinks);
+    setSaving(false);
+
+    if (result.error) {
+      setSaveFeedback({ kind: 'error', message: result.error });
+      return false;
+    }
+
+    setDraftTopics(normalizedTopics);
+    setDraftLinks(cleanedLinks);
+    setSaveFeedback({
+      kind: 'success',
+      message: result.savedToFile
+        ? 'Opgeslagen in src/data/onderwerpen.json — push nu via AI Studio naar GitHub!'
+        : 'Bijgewerkt in deze weergave. Kopieer onderwerpen.json om het op GitHub op te slaan.',
+    });
+    return true;
+  };
+
+  const handleAddTopic = async (e: React.FormEvent) => {
     e.preventDefault();
     const title = newTitle.trim();
     const formula = newFormula.trim();
+    const buttonLabel = newButtonLabel.trim();
     const summary = newSummary.trim();
     const url = newUrl.trim();
 
@@ -139,7 +218,9 @@ export function TeacherModal({
       title,
       domain: newDomain,
       formula: formula || '—',
-      status: 'soon',
+      ...(buttonLabel ? { buttonLabel } : {}),
+      status: isValidExternalUrl(url) ? 'active' : 'soon',
+      url,
       summary:
         summary ||
         `Interactieve simulatie en uitleg over ${title.toLowerCase()}.`,
@@ -152,12 +233,12 @@ export function TeacherModal({
     const nextTopics = [...draftTopics, createdTopic];
     const nextLinks = { ...draftLinks, [id]: url };
 
-    setDraftTopics(nextTopics);
-    setDraftLinks(nextLinks);
-    onSaveState(nextTopics, nextLinks);
+    const ok = await persistToCode(nextTopics, nextLinks);
+    if (!ok) return;
 
     setNewTitle('');
     setNewFormula('');
+    setNewButtonLabel('');
     setNewSummary('');
     setNewGoals('');
     setNewAssignment('');
@@ -167,16 +248,18 @@ export function TeacherModal({
     setActiveTab('links');
   };
 
-  const handleSaveAndTest = () => {
-    const cleaned = sanitizeLinks(draftLinks);
-    onSaveState(draftTopics, cleaned);
-    onClose();
+  const handleSaveInCode = async () => {
+    await persistToCode(draftTopics, draftLinks);
   };
 
   const handleCopyJson = async () => {
-    const cleaned = sanitizeLinks(draftLinks);
-    onSaveState(draftTopics, cleaned);
-    const json = buildOnderwerpenJson(draftTopics, cleaned);
+    const ok = await persistToCode(draftTopics, draftLinks);
+    if (!ok) return;
+    const { normalizedTopics, cleanedLinks } = buildCleanedPayload(
+      draftTopics,
+      draftLinks,
+    );
+    const json = buildOnderwerpenJson(normalizedTopics, cleanedLinks);
     try {
       await navigator.clipboard.writeText(json);
       setCopiedJson(true);
@@ -187,9 +270,13 @@ export function TeacherModal({
   };
 
   const handleCopyEmbedCode = async () => {
-    const cleaned = sanitizeLinks(draftLinks);
-    onSaveState(draftTopics, cleaned);
-    const fullHtml = buildGoogleSitesEmbedHtml(draftTopics, cleaned);
+    const ok = await persistToCode(draftTopics, draftLinks);
+    if (!ok) return;
+    const { normalizedTopics, cleanedLinks } = buildCleanedPayload(
+      draftTopics,
+      draftLinks,
+    );
+    const fullHtml = buildGoogleSitesEmbedHtml(normalizedTopics, cleanedLinks);
     try {
       await navigator.clipboard.writeText(fullHtml);
       setCopiedEmbed(true);
@@ -199,7 +286,7 @@ export function TeacherModal({
     }
   };
 
-  const getLinkStatus = (topic: PhysicsTopic, rawValue: string) => {
+  const getLinkStatus = (rawValue: string) => {
     const trimmed = rawValue.trim();
     if (trimmed && isValidExternalUrl(trimmed)) {
       return {
@@ -211,12 +298,6 @@ export function TeacherModal({
       return {
         kind: 'invalid' as const,
         label: 'Gebruik https:// (vereist in Google Sites)',
-      };
-    }
-    if (topic.status === 'active') {
-      return {
-        kind: 'pending' as const,
-        label: 'Nog geen URL',
       };
     }
     return {
@@ -246,7 +327,7 @@ export function TeacherModal({
               id="teacher-modal-title"
               className="text-base font-extrabold text-white"
             >
-              Google Sites links &amp; onderwerpen beheren
+              Links, starttijden &amp; onderwerpen beheren
             </h3>
           </div>
           <button
@@ -271,7 +352,7 @@ export function TeacherModal({
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
-            <span>Links koppelen ({draftTopics.length})</span>
+            <span>Links &amp; starttijden ({draftTopics.length})</span>
           </button>
           <button
             type="button"
@@ -289,20 +370,41 @@ export function TeacherModal({
 
         {/* Inhoud */}
         <div className="p-5 overflow-y-auto flex-1">
+          {saveFeedback && (
+            <div
+              className={`mb-4 p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                saveFeedback.kind === 'success'
+                  ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-200'
+                  : 'bg-amber-950/60 border-amber-700/70 text-amber-200'
+              }`}
+            >
+              {saveFeedback.kind === 'success' ? (
+                <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+              )}
+              <span>{saveFeedback.message}</span>
+            </div>
+          )}
+
           {activeTab === 'links' ? (
             <div className="space-y-4 text-sm">
               <p className="text-xs text-slate-300 leading-relaxed">
-                Plak bij elk onderwerp de volledige URL van je gepubliceerde
-                Google Sites-subpagina. Zodra een geldige{' '}
-                <code className="font-mono-code text-blue-300">https://</code>
-                -link is ingevuld, wordt de kaart automatisch actief op de
-                startpagina.
+                Pas hieronder links of starttijden aan en klik op{' '}
+                <strong className="text-white">Opslaan in code</strong>. Het
+                bestand{' '}
+                <code className="font-mono-code text-blue-300">
+                  src/data/onderwerpen.json
+                </code>{' '}
+                wordt dan direct bijgewerkt in dit AI Studio-project — ook als
+                je een link weghaalt. Push daarna naar GitHub om het live te
+                zetten op Google Sites.
               </p>
 
               <div className="space-y-3.5">
                 {draftTopics.map((topic, index) => {
                   const value = draftLinks[topic.id] ?? '';
-                  const status = getLinkStatus(topic, value);
+                  const status = getLinkStatus(value);
 
                   return (
                     <div
@@ -341,11 +443,11 @@ export function TeacherModal({
                             <span>{status.label}</span>
                           </span>
 
-                          {topic.isCustom && (
+                          {draftTopics.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => handleDeleteCustomTopic(topic.id)}
-                              title="Verwijder toegevoegd onderwerp"
+                              onClick={() => handleDeleteTopic(topic.id)}
+                              title="Verwijder onderwerp"
                               className="p-1 text-slate-500 hover:text-rose-400 transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -354,20 +456,32 @@ export function TeacherModal({
                         </div>
                       </div>
 
-                      <input
-                        id={`url-${topic.id}`}
-                        type="url"
-                        value={value}
-                        onChange={(e) =>
-                          handleLinkChange(topic.id, e.target.value)
-                        }
-                        placeholder={`https://sites.google.com/view/jouw-site/${topic.id}`}
-                        className={`w-full px-3 py-2 text-xs font-mono-code bg-slate-950 border rounded-lg text-slate-100 placeholder-slate-600 focus:outline-none transition ${
-                          status.kind === 'invalid'
-                            ? 'border-amber-500/70 focus:border-amber-400'
-                            : 'border-slate-700 focus:border-blue-500'
-                        }`}
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={`url-${topic.id}`}
+                          type="url"
+                          value={value}
+                          onChange={(e) =>
+                            handleLinkChange(topic.id, e.target.value)
+                          }
+                          placeholder={`https://sites.google.com/view/jouw-site/${topic.id}`}
+                          className={`flex-1 px-3 py-2 text-xs font-mono-code bg-slate-950 border rounded-lg text-slate-100 placeholder-slate-600 focus:outline-none transition ${
+                            status.kind === 'invalid'
+                              ? 'border-amber-500/70 focus:border-amber-400'
+                              : 'border-slate-700 focus:border-blue-500'
+                          }`}
+                        />
+                        {value && (
+                          <button
+                            type="button"
+                            onClick={() => handleLinkChange(topic.id, '')}
+                            title="Link leegmaken"
+                            className="px-2.5 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition shrink-0 cursor-pointer"
+                          >
+                            Wis
+                          </button>
+                        )}
+                      </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         <label
@@ -414,30 +528,26 @@ export function TeacherModal({
 
               <div className="bg-blue-950/60 border border-blue-800 rounded-xl p-3 text-xs text-blue-200 leading-relaxed space-y-1.5">
                 <p>
-                  <strong>Automatisch live via GitHub Pages:</strong> Zodra je
-                  dit project via AI Studio naar GitHub pusht (of{' '}
+                  <strong>Direct opslaan &amp; naar GitHub pushen:</strong> Klik
+                  onderaan op <strong>Opslaan in code</strong>; daarmee wordt{' '}
                   <code className="font-mono-code text-blue-100">
                     src/data/onderwerpen.json
                   </code>{' '}
-                  op GitHub bijwerkt), bouwt GitHub automatisch de
-                  leerlingversie zonder <em>Docent</em>-knop en werkt je Google
-                  Site vanzelf bij.
-                </p>
-                <p>
-                  <strong>Geen kapotte links voor leerlingen:</strong> In de
-                  live leerlingversie worden alleen kaarten met een geldige{' '}
-                  <code className="font-mono-code text-blue-100">https://</code>
-                  -URL actief getoond; lege velden blijven daar automatisch op{' '}
-                  <em>Binnenkort beschikbaar</em> staan.
+                  automatisch aangepast. Stuur het project daarna via het
+                  GitHub-icoon in AI Studio naar GitHub, dan staat de update
+                  binnen ~1 minuut live op Google Sites (zonder{' '}
+                  <em>Docent</em>-knop voor leerlingen).
                 </p>
               </div>
             </div>
           ) : (
             <form onSubmit={handleAddTopic} className="space-y-3.5 text-sm">
               <p className="text-xs text-slate-300 leading-relaxed">
-                Voeg een nieuw onderwerp toe aan de startpagina. Het nieuwe
-                onderwerp wordt direct meegenomen in de embedcode voor Google
-                Sites.
+                Voeg een nieuw onderwerp toe. Dit wordt direct opgeslagen in{' '}
+                <code className="font-mono-code text-blue-300">
+                  src/data/onderwerpen.json
+                </code>
+                .
               </p>
 
               {formError && (
@@ -495,18 +605,37 @@ export function TeacherModal({
                     htmlFor="new-topic-formula"
                     className="block text-xs font-bold text-slate-300 mb-1"
                   >
-                    Formule
+                    Formule of label
                   </label>
                   <input
                     id="new-topic-formula"
                     type="text"
                     value={newFormula}
                     onChange={(e) => setNewFormula(e.target.value)}
-                    placeholder="Bijv. v = f × λ"
+                    placeholder="Bijv. v = f × λ of FlitsQuiz"
                     className="w-full px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="new-topic-btn-label"
+                    className="block text-xs font-bold text-slate-300 mb-1"
+                  >
+                    Knoptekst (optioneel)
+                  </label>
+                  <input
+                    id="new-topic-btn-label"
+                    type="text"
+                    value={newButtonLabel}
+                    onChange={(e) => setNewButtonLabel(e.target.value)}
+                    placeholder="Standaard: Open simulatie"
+                    className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="new-topic-url"
@@ -519,26 +648,26 @@ export function TeacherModal({
                     type="url"
                     value={newUrl}
                     onChange={(e) => setNewUrl(e.target.value)}
-                    placeholder="https://sites.google.com/view/..."
+                    placeholder="https://sites.google.com/..."
                     className="w-full px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label
-                  htmlFor="new-topic-start"
-                  className="block text-xs font-bold text-slate-300 mb-1"
-                >
-                  Beschikbaar vanaf datum &amp; tijd (optioneel)
-                </label>
-                <input
-                  id="new-topic-start"
-                  type="datetime-local"
-                  value={newAvailableFrom}
-                  onChange={(e) => setNewAvailableFrom(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 rounded-lg focus:outline-none focus:border-amber-400"
-                />
+                <div>
+                  <label
+                    htmlFor="new-topic-start"
+                    className="block text-xs font-bold text-slate-300 mb-1"
+                  >
+                    Beschikbaar vanaf (optioneel)
+                  </label>
+                  <input
+                    id="new-topic-start"
+                    type="datetime-local"
+                    value={newAvailableFrom}
+                    onChange={(e) => setNewAvailableFrom(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-mono-code bg-slate-950 border border-slate-700 text-slate-100 rounded-lg focus:outline-none focus:border-amber-400"
+                  />
+                </div>
               </div>
 
               <div>
@@ -553,7 +682,7 @@ export function TeacherModal({
                   rows={2}
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
-                  placeholder="Wat kunnen leerlingen onderzoeken in deze simulatie?"
+                  placeholder="Wat kunnen leerlingen onderzoeken of oefenen?"
                   className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500 resize-none"
                 />
               </div>
@@ -571,7 +700,9 @@ export function TeacherModal({
                     rows={3}
                     value={newGoals}
                     onChange={(e) => setNewGoals(e.target.value)}
-                    placeholder={'Frequentie en golflengte koppelen\nGolfsnelheid berekenen'}
+                    placeholder={
+                      'Frequentie en golflengte koppelen\nGolfsnelheid berekenen'
+                    }
                     className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500 resize-none"
                   />
                 </div>
@@ -588,7 +719,9 @@ export function TeacherModal({
                     rows={3}
                     value={newAssignment}
                     onChange={(e) => setNewAssignment(e.target.value)}
-                    placeholder={'1. Verdubbel de frequentie...\n2. Wat gebeurt er met de golflengte?'}
+                    placeholder={
+                      '1. Verdubbel de frequentie...\n2. Wat gebeurt er met de golflengte?'
+                    }
                     className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-600 rounded-lg focus:outline-none focus:border-blue-500 resize-none"
                   />
                 </div>
@@ -597,10 +730,11 @@ export function TeacherModal({
               <div className="pt-1 flex justify-end">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition cursor-pointer"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-lg transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Onderwerp toevoegen</span>
+                  <span>{saving ? 'Opslaan...' : 'Toevoegen & opslaan'}</span>
                 </button>
               </div>
             </form>
@@ -609,18 +743,12 @@ export function TeacherModal({
 
         {/* Voettekst */}
         <div className="px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleSaveAndTest}
-            className="px-3.5 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition cursor-pointer"
-          >
-            Test in deze weergave
-          </button>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopyJson}
-              className="px-3.5 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 rounded-lg transition cursor-pointer"
+              disabled={saving}
+              className="px-3 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg transition cursor-pointer"
             >
               {copiedJson
                 ? '✓ onderwerpen.json gekopieerd!'
@@ -629,13 +757,24 @@ export function TeacherModal({
             <button
               type="button"
               onClick={handleCopyEmbedCode}
-              className="px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition cursor-pointer"
+              disabled={saving}
+              className="px-3 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg transition cursor-pointer"
             >
               {copiedEmbed
                 ? '✓ Embedcode gekopieerd!'
                 : 'Kopieer losse embedcode'}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleSaveInCode}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-lg transition cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? 'Bezig met opslaan...' : 'Opslaan in code'}</span>
+          </button>
         </div>
       </div>
     </div>
