@@ -74,6 +74,22 @@
     "assignment": []
   },
   {
+    "id": "formules-rekenen",
+    "title": "Formules en Rekenen",
+    "domain": "Elektriciteit",
+    "formula": "Rekenhulp",
+    "buttonLabel": "Start oefenen",
+    "status": "active",
+    "url": "https://sites.google.com/zeven-linden.nl/natuurkunde-interactief/formules-rekenen",
+    "summary": "Leer aan de hand van praktische voorbeelden stap voor stap hoe je natuurkundige opgaven met elektriciteitsformules aanpakt en uitrekent.",
+    "goals": [
+      "Gegevens en gevraagde grootheden systematisch uit een opgave halen",
+      "De juiste formule kiezen en waar nodig netjes ombouwen",
+      "Antwoorden stap voor stap berekenen en noteren met de juiste eenheid"
+    ],
+    "assignment": []
+  },
+  {
     "id": "schakelingen",
     "title": "Serie- & Parallelschakelingen",
     "domain": "Elektriciteit",
